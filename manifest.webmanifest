@@ -1,0 +1,9 @@
+{
+  "name": "Smart Trade Bot",
+  "short_name": "SmartTrade",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#101827",
+  "description": "Educational EUR/USD signal assistant prototype"
+}

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Smart Trade Bot</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f30;--muted:#9aa9bd;--line:#26354b;--green:#20c77a;--red:#f05b68;--amber:#f3b84b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7fb;font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:720px;margin:auto;padding:18px 15px 40px}
+header{display:flex;justify-content:space-between;align-items:center;margin:8px 0 20px}
+h1{font-size:21px;margin:0}h2{font-size:16px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.pills{display:flex;gap:8px;flex-wrap:wrap}.pill,button,select,input{border:1px solid var(--line);border-radius:10px;background:#0f1929;color:#f4f7fb;padding:11px;font:inherit}
+button{cursor:pointer}.active{border-color:#7ba9ff;background:#1b3151}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#0f1929;padding:12px;border-radius:12px}.metric small{display:block;color:var(--muted);margin-bottom:5px}
+.signal{font-size:30px;font-weight:800;letter-spacing:.5px;margin:5px 0}.neutral{color:var(--amber)}.up{color:var(--green)}.down{color:var(--red)}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}input,select{width:100%}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.primary{background:#2458a6;border-color:#3975cf;width:100%;font-weight:700;margin-top:12px}
+.warning{border-left:3px solid var(--amber);padding-left:10px}
+ul{padding-left:20px;color:#d8e1ee;font-size:14px;line-height:1.55}
+footer{font-size:12px;color:var(--muted);line-height:1.5;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>SMART TRADE BOT</h1><div class="muted">EUR/USD signal assistant · Prototype</div></div><span class="pill">v0.1</span></header>
+
+<section class="panel">
+<h2>Market selection</h2>
+<div class="pills">
+<button id="normalBtn" class="active" onclick="setMarket('normal')">Normal EUR/USD</button>
+<button id="otcBtn" onclick="setMarket('otc')">EUR/USD OTC</button>
+</div>
+<p id="feedStatus" class="muted">Normal EUR/USD: no live feed connected. Manual test mode only.</p>
+<div class="grid">
+<div class="metric"><small>Chart timeframe</small><b>1 minute</b></div>
+<div class="metric"><small>Trade duration</small><b>2 minutes</b></div>
+<div class="metric"><small>Donchian period</small><b>30 candles</b></div>
+<div class="metric"><small>Trend filter</small><b>EMA 50</b></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>Signal status</h2>
+<div id="signal" class="signal neutral">NO LIVE SIGNAL</div>
+<div id="reason" class="muted">Connect a verified price feed before relying on signals.</div>
+<p class="muted warning">This prototype does not connect to Olymp Trade. OTC is disabled because a matching OTC feed has not been verified.</p>
+</section>
+
+<section class="panel">
+<h2>Manual candle test (educational)</h2>
+<p class="muted">Enter the latest 31 one-minute candle high/low/close values, oldest first, separated by commas. This tests the rules; it does not create a live signal.</p>
+<label>Highs (31 values)</label><textarea id="highs" rows="3" placeholder="1.0850, 1.0852, ..."></textarea>
+<label>Lows (31 values)</label><textarea id="lows" rows="3" placeholder="1.0840, 1.0841, ..."></textarea>
+<label>Closes (31 values)</label><textarea id="closes" rows="3" placeholder="1.0845, 1.0848, ..."></textarea>
+<button class="primary" onclick="analyse()">Test candle data</button>
+<div id="testResult" class="muted" style="margin-top:12px">No test run yet.</div>
+</section>
+
+<section class="panel">
+<h2>How signals are intended to work</h2>
+<ul>
+<li>Wait for a one-minute candle to close outside the previous 30-candle Donchian boundary.</li>
+<li>Check the EMA trend and nearby support/resistance obstacle.</li>
+<li>If conditions disagree or data is missing, show NO TRADE.</li>
+<li>A two-minute expiry is only a test setting, not a proven best expiry.</li>
+</ul>
+</section>
+<footer>For education and demo testing only. No win rate is promised. Never enter account passwords, API secrets, or payment details into this prototype. Normal EUR/USD and OTC prices may differ. A signal is not a guarantee of the next price movement.</footer>
+</main>
+<script>
+let market='normal';
+function setMarket(m){
+ market=m;
+ document.getElementById('normalBtn').classList.toggle('active',m==='normal');
+ document.getElementById('otcBtn').classList.toggle('active',m==='otc');
+ const s=document.getElementById('feedStatus');
+ const sig=document.getElementById('signal');
+ const reason=document.getElementById('reason');
+ if(m==='otc'){s.textContent='OTC: feed not connected or verified. Signal generation disabled.';sig.textContent='NO TRADE';sig.className='signal neutral';reason.textContent='We need a verified Olymp Trade OTC-compatible price source first.';}
+ else{s.textContent='Normal EUR/USD: no live feed connected. Manual test mode only.';sig.textContent='NO LIVE SIGNAL';sig.className='signal neutral';reason.textContent='Connect a verified price feed before relying on signals.';}
+}
+function parse(id){return document.getElementById(id).value.split(',').map(x=>Number(x.trim())).filter(x=>x!=='' && Number.isFinite(x));}
+function analyse(){
+ const h=parse('highs'),l=parse('lows'),c=parse('closes'),out=document.getElementById('testResult');
+ if(market==='otc'){out.textContent='OTC analysis is disabled until a matching feed is verified.';return;}
+ if(h.length!==31||l.length!==31||c.length!==31){out.textContent='Please enter exactly 31 valid values in each field.';return;}
+ for(let i=0;i<31;i++){if(h[i]<l[i]||c[i]>h[i]||c[i]<l[i]){out.textContent='Check your data: each close must be between its high and low.';return;}}
+ const prevUpper=Math.max(...h.slice(0,30)),prevLower=Math.min(...l.slice(0,30));
+ const lastClose=c[30],priorClose=c[29];
+ const ema=c.reduce((a,v)=>a+v,0)/31;
+ const up=lastClose>prevUpper && priorClose<=prevUpper && lastClose>ema;
+ const down=lastClose<prevLower && priorClose>=prevLower && lastClose<ema;
+ if(up)out.innerHTML='<b class="up">POTENTIAL UP BREAKOUT</b><br>Educational calculation only. Check support/resistance, feed alignment and demo results.';
+ else if(down)out.innerHTML='<b class="down">POTENTIAL DOWN BREAKOUT</b><br>Educational calculation only. Check support/resistance, feed alignment and demo results.';
+ else out.innerHTML='<b class="neutral">NO TRADE</b><br>No breakout satisfying these basic test rules.';
+}
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+</script>
+</body></html>
